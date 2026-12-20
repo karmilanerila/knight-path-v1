@@ -28,12 +28,11 @@ _JUMPS = ((1, 2), (2, 1), (-1, 2), (-2, 1),
           (1, -2), (2, -1), (-1, -2), (-2, -1))
 
 
-def _queue_finish(rows, width, raw_len, visited, frontier, depth, ebit):
+def _queue_finish(rows, width, raw_len, visited, frontier, depth):
     """Continue a narrow-frontier search with a queue on a byte board.
 
     ``visited`` and ``frontier`` are bit masks over the padded rows;
-    ``depth`` is the distance of the frontier squares from S.  ``ebit``
-    is unused here (E is found by position) and kept out of the way.
+    ``depth`` is the distance of the frontier squares from S.
     """
     border = b"#" * width
     buf = bytearray(border * 2)
@@ -106,16 +105,16 @@ def solve_board(rows_count, cols, rows):
     avail = open_mask ^ frontier
     visited = frontier
     depth = 0
-    a = 2 * width + 1
-    b = 2 * width - 1
-    c = width + 2
-    f = width - 2
+    two_rows = 2 * width
     while frontier:
         depth += 1
-        frontier = (((frontier << a) | (frontier >> a)
-                     | (frontier << b) | (frontier >> b)
-                     | (frontier << c) | (frontier >> c)
-                     | (frontier << f) | (frontier >> f)) & avail)
+        # Jumps of two rows shift the frontier one column each way first,
+        # jumps of one row shift it two columns; the four blocked padding
+        # columns absorb every sideways spill before the row shift.
+        side1 = (frontier << 1) | (frontier >> 1)
+        side2 = (frontier << 2) | (frontier >> 2)
+        frontier = (((side1 << two_rows) | (side1 >> two_rows)
+                     | (side2 << width) | (side2 >> width)) & avail)
         if frontier & e_bit:
             return depth
         if not frontier:
@@ -126,7 +125,7 @@ def solve_board(rows_count, cols, rows):
                 and frontier.bit_count() <= 12 \
                 and visited.bit_count() <= 4 * depth + 16:
             return _queue_finish(rows, width, raw_len, visited,
-                                 frontier, depth, e_bit)
+                                 frontier, depth)
     return -1
 
 
